@@ -1,0 +1,122 @@
+# WebK8s RBAC — Bare-metal / kubeadm / standard K8s Deployment
+# Replaces: 2.rbac.yaml
+# Uses ClusterRole so the dashboard can see all namespaces.
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: webk8s
+  namespace: webk8s
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: webk8s-role
+rules:
+  # Namespaces
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+
+  # Nodes
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+
+  # Core pod & service resources
+  # create + delete needed for pod clone/delete feature
+  # patch needed for YAML apply and pod scaling
+  - apiGroups: [""]
+    resources:
+      - "pods"
+      - "pods/log"
+      - "pods/status"
+      - "services"
+      - "services/status"
+      - "endpoints"
+      - "configmaps"
+      - "events"
+      - "persistentvolumeclaims"
+      - "persistentvolumes"
+      - "serviceaccounts"
+    verbs: ["get", "list", "watch", "create", "delete", "patch"]
+
+  # Apps workloads
+  # patch needed for scale stepper (deployments, replicasets, statefulsets)
+  # replicasets/scale subresource needed for RS scaling
+  - apiGroups: ["apps"]
+    resources:
+      - "deployments"
+      - "deployments/scale"
+      - "deployments/status"
+      - "replicasets"
+      - "replicasets/scale"
+      - "replicasets/status"
+      - "statefulsets"
+      - "statefulsets/scale"
+      - "statefulsets/status"
+      - "daemonsets"
+      - "daemonsets/status"
+    verbs: ["get", "list", "watch", "patch", "update"]
+
+  # Batch workloads
+  - apiGroups: ["batch"]
+    resources:
+      - "jobs"
+      - "jobs/status"
+      - "cronjobs"
+      - "cronjobs/status"
+    verbs: ["get", "list", "watch"]
+
+  # Networking
+  - apiGroups: ["networking.k8s.io"]
+    resources:
+      - "ingresses"
+      - "ingresses/status"
+      - "networkpolicies"
+    verbs: ["get", "list", "watch"]
+
+  # Storage
+  - apiGroups: ["storage.k8s.io"]
+    resources:
+      - "storageclasses"
+      - "volumeattachments"
+    verbs: ["get", "list", "watch"]
+
+  # RBAC (read-only for dashboard display)
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources:
+      - "roles"
+      - "rolebindings"
+      - "clusterroles"
+      - "clusterrolebindings"
+    verbs: ["get", "list", "watch"]
+
+  # Autoscaling — HPA tab
+  - apiGroups: ["autoscaling"]
+    resources:
+      - "horizontalpodautoscalers"
+    verbs: ["get", "list", "watch", "patch"]
+
+  # Metrics (requires metrics-server installed)
+  - apiGroups: ["metrics.k8s.io"]
+    resources:
+      - "pods"
+      - "nodes"
+    verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: webk8s-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: webk8s-role
+subjects:
+  - kind: ServiceAccount
+    name: webk8s
+    namespace: webk8s

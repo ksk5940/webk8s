@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: webk8s
+  namespace: webk8s
+spec:
+  type: ClusterIP
+  selector:
+    app: webk8s
+  ports:
+    - port: 80
+      targetPort: 8080

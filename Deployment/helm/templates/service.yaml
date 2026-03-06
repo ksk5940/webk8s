@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: webk8s
+  namespace: webk8s
+  labels:
+    app: webk8s
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app: webk8s
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+      protocol: TCP
