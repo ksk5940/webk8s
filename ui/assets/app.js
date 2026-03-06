@@ -1157,18 +1157,154 @@ async function renderConfigMapOverview(cmName) {
       <div class="kv-key">Name</div><div class="kv-val">${escapeHtml(d.name)}</div>
       <div class="kv-key">Namespace</div><div class="kv-val">${escapeHtml(d.namespace)}</div>
       <div class="kv-key">Keys</div><div class="kv-val">${escapeHtml(d.keyCount || 0)}</div>
-    </div>`;
+    </div>
+    <hr/>
+    ${(d.keys && d.keys.length > 0) ? `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div class="section-label" style="margin-bottom:0;">Data Keys</div>
+      <button class="btn-icon btn-primary" onclick="renderConfigMapEditor('${escapeHtml(cmName)}')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+        Edit Data
+      </button>
+    </div>
+    <ul class="key-list" style="margin-bottom:0;">
+      ${(d.keys||[]).map(k => `<li class="mono">${escapeHtml(k)}</li>`).join('')}
+    </ul>` : '<div class="small-muted">No data keys</div>'}`;
 }
 
 async function renderConfigMapKeys(cmName) {
   const ns = state.namespace;
-  const d = await apiGet(`/api/configmap?namespace=${encodeURIComponent(ns)}&configmap=${encodeURIComponent(cmName)}`);
-  UI.tabContent().innerHTML = `
-    <div class="section-label">Keys (${d.keys?.length || 0})</div>
-    ${d.keys && d.keys.length > 0 ? `
-      <ul class="key-list">
-        ${d.keys.map(key => `<li class="mono">${escapeHtml(key)}</li>`).join("")}
-      </ul>` : '<div class="small-muted">No keys found</div>'}`;
+  UI.tabContent().innerHTML = `<div class="loading-spinner">Loading data…</div>`;
+  try {
+    const d = await apiGet(`/api/configmap/data?namespace=${encodeURIComponent(ns)}&configmap=${encodeURIComponent(cmName)}`);
+    await renderConfigMapEditorInternal(cmName, d);
+  } catch(e) {
+    UI.tabContent().innerHTML = `<div class="alert-error">Failed to load data: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function renderConfigMapEditor(cmName) {
+  const ns = state.namespace;
+  // Switch to Keys tab visually
+  document.querySelectorAll(".drawer-tab").forEach(x => x.classList.remove("active"));
+  const keysTab = document.querySelector('.drawer-tab[data-tab="keys"]');
+  if (keysTab) { keysTab.classList.add("active"); keysTab.style.display = "block"; }
+  state.activeTab = "keys";
+  UI.tabContent().innerHTML = `<div class="loading-spinner">Loading data…</div>`;
+  try {
+    const d = await apiGet(`/api/configmap/data?namespace=${encodeURIComponent(ns)}&configmap=${encodeURIComponent(cmName)}`);
+    await renderConfigMapEditorInternal(cmName, d);
+  } catch(e) {
+    UI.tabContent().innerHTML = `<div class="alert-error">Failed to load data: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function renderConfigMapEditorInternal(cmName, d) {
+  const entries = d.entries || [];
+  const ns = state.namespace;
+
+  if (entries.length === 0) {
+    UI.tabContent().innerHTML = `<div class="small-muted" style="padding:20px;">No data keys found.</div>`;
+    return;
+  }
+
+  // Sort entries by key for consistent display
+  entries.sort((a, b) => a.key.localeCompare(b.key));
+
+  window._cmEditorState = {
+    original: JSON.parse(JSON.stringify(entries)),
+    working:  JSON.parse(JSON.stringify(entries)),
+    name: cmName,
+    ns,
+    dirty: false,
+  };
+
+  function buildEditorHTML(ws) {
+    return `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+        <div class="section-label" style="margin-bottom:0;">Data Keys (${ws.working.length})</div>
+        <div style="display:flex;gap:8px;" id="cmEditorActions">
+          <button class="btn-icon btn-primary" id="cmSaveBtn" style="display:none;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            Save Changes
+          </button>
+          <button class="btn-icon btn-danger" id="cmResetBtn" style="display:none;">✕ Reset</button>
+        </div>
+      </div>
+      <div class="cm-editor-list" id="cmEditorList">
+        ${ws.working.map((entry, idx) => `
+          <div class="cm-entry-card" data-idx="${idx}">
+            <div class="cm-entry-key">
+              <span class="mono" style="font-size:12px;font-weight:700;color:#1565c0;word-break:break-all;">${escapeHtml(entry.key)}</span>
+            </div>
+            <textarea class="cm-entry-textarea" data-idx="${idx}"
+              rows="${Math.min(12, Math.max(2, (entry.value || '').split('\n').length + 1))}"
+              placeholder="(empty value)"
+              spellcheck="false">${escapeHtml(entry.value || '')}</textarea>
+          </div>
+        `).join('')}
+      </div>`;
+  }
+
+  UI.tabContent().innerHTML = buildEditorHTML(window._cmEditorState);
+
+  function markDirty() {
+    const ws = window._cmEditorState;
+    ws.dirty = true;
+    const saveBtn = document.getElementById('cmSaveBtn');
+    const resetBtn = document.getElementById('cmResetBtn');
+    if (saveBtn) saveBtn.style.display = 'inline-flex';
+    if (resetBtn) resetBtn.style.display = 'inline-flex';
+  }
+
+  document.getElementById('cmEditorList').addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el.classList.contains('cm-entry-textarea')) return;
+    const idx = parseInt(el.dataset.idx);
+    window._cmEditorState.working[idx].value = el.value;
+    markDirty();
+  });
+
+  const saveBtn = document.getElementById('cmSaveBtn');
+  if (saveBtn) {
+    saveBtn.onclick = async () => {
+      const ws = window._cmEditorState;
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Saving…';
+      try {
+        const dataMap = {};
+        ws.working.forEach(e => { dataMap[e.key] = e.value; });
+        await apiPost(
+          `/api/configmap/update?namespace=${encodeURIComponent(ns)}&configmap=${encodeURIComponent(cmName)}`,
+          { data: dataMap }
+        );
+        ws.original = JSON.parse(JSON.stringify(ws.working));
+        ws.dirty = false;
+        document.getElementById('cmSaveBtn').style.display = 'none';
+        document.getElementById('cmResetBtn').style.display = 'none';
+        showToast('✔ ConfigMap updated successfully', 'success');
+        await refreshAll();
+      } catch(e) {
+        let msg = e.message || 'Unknown error';
+        try { const m = msg.match(/\{.*\}/s); if (m) { const p = JSON.parse(m[0]); msg = p.error || p.message || msg; } } catch(_) {}
+        showToast('✖ Save failed: ' + msg, 'error');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Save Changes';
+      }
+    };
+  }
+
+  const resetBtn = document.getElementById('cmResetBtn');
+  if (resetBtn) {
+    resetBtn.onclick = () => {
+      const ws = window._cmEditorState;
+      ws.working = JSON.parse(JSON.stringify(ws.original));
+      ws.dirty = false;
+      UI.tabContent().innerHTML = buildEditorHTML(ws);
+      renderConfigMapEditorInternal(cmName, { entries: ws.working });
+    };
+  }
 }
 
 // =============================================
@@ -2391,6 +2527,7 @@ function initResourcesPanel(readOnly, isPopup) {
         // Only include Probe fields if Probes were changed.
         // This prevents probe validation errors when only CPU/memory is edited,
         // and prevents accidental removal of existing probes.
+		const probeValidationWarnings = [];
         const sanitizedContainers = ws.working.map((ct, idx) => {
           const dirty = (ws.dirtySections && ws.dirtySections[idx]) || { cpu: true, memory: true, probes: true };
           // If no section-level tracking (e.g. reset/reload), send everything
@@ -2435,15 +2572,38 @@ function initResourcesPanel(readOnly, isPopup) {
               return;
             }
 
-            // Deep copy and fix numeric port types
+            // Deep copy probe and ensure port is always a string
             const sanitizedProbe = Object.assign({}, probe);
-
+		    
             // Backend Go struct expects port as string (ProbeInfo.port is type string).
             // Always coerce port to string regardless of input type.
             if (sanitizedProbe.port !== undefined && sanitizedProbe.port !== null) {
               sanitizedProbe.port = String(sanitizedProbe.port).trim();
             }
-
+		    
+            // Validate: http/tcp probes require a non-empty port;
+            // exec probes require a non-empty command.
+            // If invalid → disable the probe to prevent k8s "must specify a handler type" error.
+            const pType = (sanitizedProbe.type || '').toLowerCase();
+            if ((pType === 'http' || pType === 'tcp') && !sanitizedProbe.port) {
+              console.warn(`${probeKey} probe on ${ct.name} has no port — disabling`);
+              out[probeKey] = { enabled: false };
+              probeValidationWarnings.push(`${ct.name}: ${probeKey} probe requires a port`);
+              return;
+            }
+            if (pType === 'exec' && !sanitizedProbe.command) {
+              console.warn(`${probeKey} probe on ${ct.name} has no command — disabling`);
+              out[probeKey] = { enabled: false };
+              probeValidationWarnings.push(`${ct.name}: ${probeKey} exec probe requires a command`);
+              return;
+            }
+            if (!pType) {
+              console.warn(`${probeKey} probe on ${ct.name} has no type — disabling`);
+              out[probeKey] = { enabled: false };
+              probeValidationWarnings.push(`${ct.name}: ${probeKey} probe requires a type (http/tcp/exec)`);
+              return;
+            }
+		    
             out[probeKey] = sanitizedProbe;
           });
 
@@ -2454,6 +2614,11 @@ function initResourcesPanel(readOnly, isPopup) {
           `/api/resource/limits?namespace=${encodeURIComponent(ws.ns)}&name=${encodeURIComponent(ws.name)}&type=${encodeURIComponent(ws.type)}`,
           { containers: sanitizedContainers }
         );
+		
+		// Show probe validation warnings if any (probes were disabled, not sent)
+        if (probeValidationWarnings.length > 0) {
+          showToast('⚠ ' + probeValidationWarnings.join('; ') + ' — fill in required probe fields', 'error');
+        }
 
         // Build a human-readable summary of what was applied
         const changedSections = [];
