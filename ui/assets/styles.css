@@ -92,6 +92,50 @@ html, body {
 }
 
 /* ========================================
+   CONFIGMAP EDIT
+   ======================================== */
+
+
+.cm-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cm-entry-card {
+  border: 1px solid #dde3ed;
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: #fafbfd;
+}
+
+.cm-entry-key {
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #e5eaf3;
+}
+
+.cm-entry-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: 'Courier New', 'Consolas', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 6px 8px;
+  border: 1px solid #cdd4df;
+  border-radius: 4px;
+  resize: vertical;
+  background: #ffffff;
+  color: #1a2332;
+}
+
+.cm-entry-textarea:focus {
+  outline: none;
+  border-color: #1976d2;
+  box-shadow: 0 0 0 2px rgba(25,118,210,0.15);
+}
+
+/* ========================================
    API HEALTH BANNER
    ======================================== */
 .api-banner {

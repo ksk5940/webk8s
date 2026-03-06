@@ -5,7 +5,7 @@ metadata:
   namespace: webk8s
   labels:
     app: webk8s
-    version: v1.2026.03.06.1
+    version: v1.2026.03.06.2
 
 spec:
   replicas: 2
@@ -16,12 +16,12 @@ spec:
     metadata:
       labels:
         app: webk8s
-        version: v1.2026.03.06.1
+        version: v1.2026.03.06.2
     spec:
       serviceAccountName: webk8s
       containers:
         - name: webk8s
-          image: ksk5940/webk8s:v1.2026.03.06.1
+          image: ksk5940/webk8s:v1.2026.03.06.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -29,7 +29,7 @@ spec:
             - name: PORT
               value: "8080"
             - name: APP_VERSION
-              value: "v1.2026.03.06.1"
+              value: "v1.2026.03.06.2"
           resources:
             requests:
               cpu: 100m

@@ -92,6 +92,17 @@ func RegisterRoutes(r *gin.Engine) {
 			GetConfigMapDetails(c)
 		})
 
+		// ConfigMap full data for inline editing
+		api.GET("/configmap/data", func(c *gin.Context) {
+			log.Printf("GET /api/configmap/data?namespace=%s&configmap=%s", c.Query("namespace"), c.Query("configmap"))
+			GetConfigMapData(c)
+		})
+
+		api.POST("/configmap/update", func(c *gin.Context) {
+			log.Printf("POST /api/configmap/update?namespace=%s&configmap=%s", c.Query("namespace"), c.Query("configmap"))
+			UpdateConfigMapData(c)
+		})
+
 		// YAML endpoints
 		api.GET("/resource/yaml", func(c *gin.Context) {
 			log.Printf("GET /api/resource/yaml?namespace=%s&name=%s&type=%s", c.Query("namespace"), c.Query("name"), c.Query("type"))

@@ -2,12 +2,12 @@
 # IMAGE CONFIGURATION (Single Source of Version)
 # Override during deploy:
 #   helm upgrade --install webk8s . \
-#     --set image.tag=v1.2026.03.06.1
+#     --set image.tag=v1.2026.03.06.2
 # ============================================================
 
 image:
   repository: ksk5940/webk8s
-  tag: "v1.2026.03.06.1"   # <-- Hardcoded for now
+  tag: "v1.2026.03.06.2"   # <-- Hardcoded for now
   pullPolicy: IfNotPresent
 
 

@@ -8,8 +8,8 @@
 |----------|--------|
 | Application | webk8s |
 | Namespace | webk8s |
-| Version | v1.2026.03.06.1 |
-| Image | ksk5940/webk8s:v1.2026.03.06.1 |
+| Version | v1.2026.03.06.2 |
+| Image | ksk5940/webk8s:v1.2026.03.06.2 |
 | Container Port | 8080 |
 | Service Port | 80 |
 | Replicas | 2 |
@@ -114,4 +114,4 @@ Lead DevSecOps & Site Reliability Engineer
 
 
 WebK8s EKS Deployment  
-Version: v1.2026.03.06.1
+Version: v1.2026.03.06.2
