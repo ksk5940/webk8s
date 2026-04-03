@@ -1,0 +1,139 @@
+#====================================
+# 📝 GitLab Runner with Kubernetes
+#=======================================
+
+## 1 Install Runner in Kubernetes
+
+* Use Helm to install GitLab Runner inside Kubernetes
+* This creates a **Runner Pod** in the cluster
+* Runner pod is **always running**
+
+👉 Command used:
+
+helm repo add gitlab https://charts.gitlab.io
+helm repo update
+helm repo ls
+
+create values.yaml file
+-------------------------
+
+gitlabUrl: https://gitlab.com/
+runnerRegistrationToken: "YOUR TOKEN"
+rbac:
+  create: true
+
+runners:
+  privileged: true
+
+  config: |
+    [[runners]]
+      executor = "kubernetes"
+      [runners.kubernetes]
+        namespace = "gitlab-runner"
+        image = "ubuntu:22.04"
+        privileged = true
+
+-----------------------------------------
+kubectl create namespace gitlab-runner
+
+helm install gitlab-runner gitlab/gitlab-runner -n gitlab-runner -f values.yaml
+
+
+---
+
+## 2 Runner Connects to GitLab
+
+* Runner uses:
+
+  * GitLab URL
+  * Registration Token
+* It **registers itself** with GitLab
+* Then it continuously:
+
+```text
+"Polling GitLab for jobs"
+```
+
+👉 Connection type:
+
+```text
+OUTBOUND (Runner → GitLab)
+```
+
+---
+
+## 3 GitLab Assigns Jobs
+
+* When pipeline runs:
+
+  * GitLab checks available runners
+* If your runner matches:
+
+  * GitLab sends job to runner
+
+```text
+GitLab → "Here is a job"
+Runner → "Accepted"
+```
+
+---
+
+## 4 Kubernetes Executes Jobs as Pods
+
+* Runner creates a **new pod per job**
+
+```text
+1 Job = 1 Pod
+```
+
+* Pod runs:
+
+  * your script
+  * your build / deploy commands
+
+* After completion:
+
+```text
+Pod → automatically deleted
+```
+
+---
+
+# 🧠 Full Flow (One Line)
+
+```text
+Runner (in K8s) → connects GitLab → receives job → creates pod → executes → deletes pod
+```
+
+---
+
+# 🔁 Visual Flow
+
+```text
+[GitLab]
+     ↓
+[Runner Pod - always running]
+     ↓
+[Job Pod - temporary]
+     ↓
+[Execution Done → Pod Deleted]
+```
+
+---
+
+# ⚡ Key Points to Remember
+
+```text
+✔ Runner Pod = Always running
+✔ Job Pods = Temporary
+✔ No inbound connection required
+✔ Fully scalable (Kubernetes handles it)
+```
+
+---
+
+
+		
+		
+
+

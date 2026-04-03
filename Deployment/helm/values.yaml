@@ -2,12 +2,12 @@
 # IMAGE CONFIGURATION (Single Source of Version)
 # Override during deploy:
 #   helm upgrade --install webk8s . \
-#     --set image.tag=v1.2026.03.06.2
+#     --set image.tag=v1.2026.04.03.8
 # ============================================================
 
 image:
   repository: ksk5940/webk8s
-  tag: "v1.2026.03.06.2"   # <-- Hardcoded for now
+  tag: "v1.2026.04.03.8"   # <-- Hardcoded for now
   pullPolicy: IfNotPresent
 
 
@@ -26,6 +26,7 @@ service:
   type: LoadBalancer
   port: 80
   targetPort: 8080
+  nodePort: 32767
 
 
 # ============================================================
