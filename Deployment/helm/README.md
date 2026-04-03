@@ -8,7 +8,7 @@
 |----------|--------|
 | Application | webk8s |
 | Namespace | webk8s |
-| Current Version | v1.2026.03.06.2 |
+| Current Version | v1.2026.04.03.8 |
 | Chart Name | webk8s |
 | Chart Version | 1.0.0 |
 | Container Port | 8080 |
@@ -85,7 +85,7 @@ Update `values.yaml`:
 ```yaml
 image:
   repository: ksk5940/webk8s
-  tag: v1.2026.03.06.2
+  tag: v1.2026.04.03.8
 ```
 
 Apply upgrade:
@@ -223,4 +223,4 @@ Lead DevSecOps & Site Reliability Engineer
 
 
 WebK8s Helm Deployment  
-Version: v1.2026.03.06.2
+Version: v1.2026.04.03.8
