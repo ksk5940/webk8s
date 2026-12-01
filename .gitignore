@@ -1,0 +1,3 @@
+
+# Local Docker Compose configuration (may contain credential paths)
+Deployment/docker-compose/.env

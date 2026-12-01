@@ -1,0 +1,30 @@
+services:
+  webk8s:
+    container_name: webk8s
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-local-compose}
+    image: ${WEBK8S_IMAGE:-webk8s:local}
+    restart: unless-stopped
+    ports:
+      - "${WEBK8S_HOST_PORT:-8055}:8080"
+    environment:
+      PORT: "8080"
+      APP_VERSION: ${APP_VERSION:-local-compose}
+      KUBECONFIG: /home/nonroot/.kube/config
+    volumes:
+      # Mount a kubeconfig with read-only access. Set KUBECONFIG_HOST_PATH
+      # in .env to the absolute path on the Docker host.
+      - type: bind
+        source: ${KUBECONFIG_HOST_PATH:?Set KUBECONFIG_HOST_PATH in Deployment/docker-compose/.env}
+        target: /home/nonroot/.kube/config
+        read_only: true
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop:
+      - ALL

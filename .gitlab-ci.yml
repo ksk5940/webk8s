@@ -1,0 +1,18 @@
+include:
+  - project: 'ksk5940-group/gitlab-templates'
+    file: '/docker/docker-template.yml'
+    ref: 'main'
+
+stages:
+  - build
+
+variables:
+  DOCKER_REPO: "ksk5940/webk8s"
+
+default:
+  tags:
+    - webk8s
+
+build_and_push:
+  stage: build
+  extends: .kaniko_build_push

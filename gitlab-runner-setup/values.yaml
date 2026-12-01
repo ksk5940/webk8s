@@ -1,0 +1,17 @@
+gitlabUrl: https://gitlab.com/
+
+runnerRegistrationToken: "glrt-29jejdjfjfjnei4bfh733nRVumM6MQpvOjEKn83nij93rnf9ru3br8ghgbgjg4huhujrg4ji4jfuh"
+
+rbac:
+  create: true
+
+runners:
+  privileged: true
+
+  config: |
+    [[runners]]
+      executor = "kubernetes"
+      [runners.kubernetes]
+        namespace = "gitlab-runner"
+        image = "ubuntu:22.04"
+        privileged = true

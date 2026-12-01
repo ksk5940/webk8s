@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes"/>
+  <meta name="theme-color" content="#1a3a52"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA0klEQVR4nO2XPQ6DMAxGv1gd20OU29EDldu1hyh7OyAky00U/6Cw2FPAmPdQIuIUiLg/P19578h4P26FX9NIeI1BrcQoCRoNlxIlCn/NV0zL6q6/RMBy7BGh/iP/YA7nUJnThHoK5ItrX9sSCwlowBGRpoAH7BHproFpWd2rXFNnXoRHRwqkQAqkQAp0Baz7O6/T1Jq2Y+tWrKlxNSS9ZkQDNgu0ING+wdUV1+bW2zO4uuIdFm3JAaAA5xxMgO2cSPvgDDjA/gMjJTiLWokRcAD4AbcMeHx+7qXMAAAAAElFTkSuQmCC">
+  <link rel="icon" type="image/png" sizes="16x16" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfElEQVR4nO2TsRWAIAxEf3yWOIRuhwPJdjiE9NpIISRPsPY6LlxyPC7CjXk7Tjqwr5MADG/i6J3KZ41Y4lK4hKQ2GlqnRu9UfmydmmvRuwevOlhCqix3PaEHf4PGHFgZACWJ1kXQv7JyoGXAEgMI2MtUpq7Evk4i+fB1nS/95TpoPrs7cQAAAABJRU5ErkJggg==">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <style>
+    @media (max-width: 768px) {
+      .logs-topbar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+        gap: 12px;
+      }
+      .logs-tag { width: 100%; justify-content: center; }
+      .logs-container-select { width: 100%; }
+    }
+  </style>
+</head>
+
+<body class="logs-page">
+  <div class="logs-topbar">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="30" height="30"><rect width="40" height="40" rx="9" fill="#2196F3"/><polygon points="20,6 32,13 32,27 20,34 8,27 8,13" fill="none" stroke="white" stroke-width="2.8" stroke-linejoin="round"/></svg>
+      <span style="color:#fff;font-weight:700;font-size:15px;letter-spacing:0.5px;">WebK8s</span>
+    </div>
+    <div class="logs-tag">
+      <span>📦</span>
+      <span id="nsText">namespace: -</span>
+    </div>
+
+    <select id="containerSelect" class="logs-container-select" style="display:none;"></select>
+
+    <div class="logs-tag">
+      <span>🔲</span>
+      <span id="podText">pod: -</span>
+    </div>
+  </div>
+
+  <div class="logs-wrap">
+    <div class="logs-box" id="logBox">Loading logs...</div>
+  </div>
+
+  <footer class="logs-footer">
+    <div class="logs-footer-left">Developed By: Sreekanth K</div>
+    <div class="logs-footer-right"><span id="logsFooterVersion">Version: 1.0.0</span></div>
+  </footer>
+
+<script>
+  function q(name){
+    return new URLSearchParams(location.search).get(name);
+  }
+
+  const ns  = q("namespace");
+  const pod = q("pod");
+
+  const nsText = document.getElementById("nsText");
+  const podText = document.getElementById("podText");
+  const box = document.getElementById("logBox");
+  const containerSelect = document.getElementById("containerSelect");
+
+  nsText.textContent  = "namespace: " + (ns || "-");
+  podText.textContent = "pod: " + (pod || "-");
+
+  // Load app version
+  fetch("/api/app-info").then(r => r.json()).then(info => {
+    const el = document.getElementById("logsFooterVersion");
+    if (el && info.version) el.textContent = "Version: " + info.version;
+  }).catch(() => {});
+
+  let sse = null;
+  let selectedContainer = "";
+  let logBuffer = [];
+  let isStreaming = false;
+
+  function stopStream(){
+    if (sse) {
+      try { 
+        sse.close(); 
+        isStreaming = false;
+      } catch(e) {
+        console.error("Error closing stream:", e);
+      }
+      sse = null;
+    }
+  }
+
+  function startStream(){
+    stopStream();
+    box.textContent = "Connecting to log stream...";
+    logBuffer = [];
+
+    let url = `/api/logs/stream?namespace=${encodeURIComponent(ns)}&pod=${encodeURIComponent(pod)}`;
+    if (selectedContainer) {
+      url += `&container=${encodeURIComponent(selectedContainer)}`;
+    }
+
+    console.log("Starting log stream:", url);
+
+    sse = new EventSource(url);
+    
+    let firstMessage = true;
+    
+    sse.onopen = () => {
+      console.log("Log stream connected");
+      isStreaming = true;
+      if (firstMessage) {
+        box.textContent = "";
+        firstMessage = false;
+      }
+    };
+    
+    sse.onmessage = (e) => {
+      if (firstMessage) {
+        box.textContent = "";
+        firstMessage = false;
+      }
+      
+      const data = e.data;
+      
+      if (data.includes("ERROR:") && logBuffer.includes(data)) {
+        return;
+      }
+      
+      logBuffer.push(data);
+      box.textContent += data;
+      
+      box.scrollTop = box.scrollHeight;
+      
+      if (logBuffer.length > 1000) {
+        logBuffer = logBuffer.slice(-1000);
+        const lines = box.textContent.split('\n').slice(-1000);
+        box.textContent = lines.join('\n');
+      }
+    };
+    
+    sse.onerror = (err) => {
+      console.error("Log stream error:", err);
+      if (!isStreaming) {
+        box.textContent += "\n\n[Failed to connect to log stream. The pod may not be running or logs may not be available.]\n";
+      } else {
+        box.textContent += "\n\n[Log stream disconnected]\n";
+      }
+      stopStream();
+    };
+  }
+
+  async function loadContainers(){
+    try {
+      const r = await fetch(`/api/pod/containers?namespace=${encodeURIComponent(ns)}&pod=${encodeURIComponent(pod)}`);
+      if (!r.ok) {
+        console.error("Failed to fetch containers:", r.status);
+        return null;
+      }
+      return r.json();
+    } catch (err) {
+      console.error("Error loading containers:", err);
+      return null;
+    }
+  }
+
+  function buildContainerDropdown(containers, initContainers){
+    const totalCount = (containers?.length || 0) + (initContainers?.length || 0);
+    
+    if (totalCount <= 1) {
+      return;
+    }
+
+    containerSelect.style.display = "block";
+
+    let html = `<option value="">(default container)</option>`;
+
+    if (containers && containers.length > 0) {
+      html += `<option value="" disabled>─── Containers ───</option>`;
+      html += containers.map(c => `<option value="${c}">${c}</option>`).join("");
+    }
+
+    if (initContainers && initContainers.length > 0) {
+      html += `<option value="" disabled>─── Init Containers ───</option>`;
+      html += initContainers.map(c => `<option value="${c}">init: ${c}</option>`).join("");
+    }
+
+    containerSelect.innerHTML = html;
+    containerSelect.onchange = () => {
+      selectedContainer = containerSelect.value || "";
+      console.log("Container changed to:", selectedContainer);
+      startStream();
+    };
+  }
+
+  (async function(){
+    if (!ns || !pod) {
+      box.textContent = "ERROR: namespace/pod missing.\n\nUsage: /logs.html?namespace=default&pod=nginx-xxx";
+      return;
+    }
+
+    const info = await loadContainers();
+    if (info) {
+      const containers = info.containers || [];
+      const initContainers = info.initContainers || [];
+      buildContainerDropdown(containers, initContainers);
+    }
+
+    startStream();
+  })();
+
+  window.addEventListener("beforeunload", () => stopStream());
+  
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      console.log("Page hidden, keeping stream alive");
+    } else {
+      console.log("Page visible");
+      if (!isStreaming) {
+        startStream();
+      }
+    }
+  });
+</script>
+</body>
+</html>

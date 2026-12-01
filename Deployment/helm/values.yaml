@@ -1,0 +1,61 @@
+# ============================================================
+# IMAGE CONFIGURATION (Single Source of Version)
+# Override during deploy:
+#   helm upgrade --install webk8s . \
+#     --set image.tag=v1.2026.04.03.8
+# ============================================================
+
+image:
+  repository: ksk5940/webk8s
+  tag: "v1.2026.04.03.8"   # <-- Hardcoded for now
+  pullPolicy: IfNotPresent
+
+
+# ============================================================
+# REPLICA CONFIGURATION
+# ============================================================
+
+replicaCount: 1
+
+
+# ============================================================
+# SERVICE CONFIGURATION
+# ============================================================
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8080
+  nodePort: 32767
+
+
+# ============================================================
+# INGRESS CONFIGURATION
+# ============================================================
+
+ingress:
+  enabled: false
+  className: nginx
+  host: www.webk8s.com
+  path: /
+  pathType: Prefix
+
+
+# ============================================================
+# RESOURCE CONFIGURATION
+# ============================================================
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+
+# ============================================================
+# ENVIRONMENT VARIABLES
+# ============================================================
+
+env: []
