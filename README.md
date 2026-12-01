@@ -167,29 +167,110 @@ Before deploying WebK8s ensure the following are installed:
 
 # 📊 Metrics Server Installation
 
-Install the official metrics server:
+WebK8s uses the Kubernetes Metrics API to display CPU and memory usage. The Metrics Server version must be compatible with your Kubernetes version.
+
+## Compatibility
+
+For Kubernetes **v1.32.x**, use Metrics Server **v0.8.1**. Avoid using the `latest` manifest because it may install a version that requires a newer Kubernetes release.
+
+> **Lab / troubleshooting configuration:** The steps below disable kubelet serving-certificate verification. Metrics Server still communicates with kubelets over HTTPS; this does not switch kubelet traffic to plain HTTP. Use properly configured kubelet serving certificates in production and remove `--kubelet-insecure-tls`.
+
+## Fresh installation
+
+If an older Metrics Server installation exists, remove its resources first. These commands remove Metrics Server only; they do not remove Calico or other Kubernetes components.
 
 ```bash
-kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+kubectl delete apiservice v1beta1.metrics.k8s.io --ignore-not-found
+
+kubectl delete deployment metrics-server -n kube-system --ignore-not-found
+kubectl delete service metrics-server -n kube-system --ignore-not-found
+kubectl delete serviceaccount metrics-server -n kube-system --ignore-not-found
+
+kubectl delete clusterrole metrics-server:system:auth-delegator --ignore-not-found
+kubectl delete clusterrole system:metrics-server --ignore-not-found
+
+kubectl delete clusterrolebinding metrics-server:system:auth-delegator --ignore-not-found
+kubectl delete clusterrolebinding system:metrics-server --ignore-not-found
+
+kubectl delete rolebinding metrics-server-auth-reader -n kube-system --ignore-not-found
 ```
 
-Verify installation:
+Install the compatible official release:
 
 ```bash
-kubectl get pods -n kube-system | grep metrics-server
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.8.1/components.yaml
 ```
 
-If metrics fail in some clusters:
+Add the lab-only kubelet TLS verification bypass:
 
 ```bash
-kubectl edit deploy metrics-server -n kube-system
+kubectl patch deployment metrics-server \
+  -n kube-system \
+  --type='json' \
+  -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
 ```
 
-Add inside container args:
+Wait for the deployment to become ready:
 
+```bash
+kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
 ```
---kubelet-insecure-tls
+
+## Verify installation
+
+Check the deployment image and pod:
+
+```bash
+kubectl get deployment metrics-server -n kube-system \
+  -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+
+kubectl get pods -n kube-system -o wide | grep metrics-server
 ```
+
+Check the APIService, service and endpoints:
+
+```bash
+kubectl get apiservice v1beta1.metrics.k8s.io
+kubectl get service metrics-server -n kube-system
+kubectl get endpoints metrics-server -n kube-system -o wide
+```
+
+Test the Metrics API:
+
+```bash
+kubectl top nodes
+kubectl top pods -A
+kubectl get --raw /apis/metrics.k8s.io/v1beta1
+```
+
+The APIService should report `Available=True`, and `kubectl top nodes` should return CPU and memory usage.
+
+## Troubleshooting
+
+If the APIService reports `FailedDiscoveryCheck` or `kubectl top` reports that the Metrics API is unavailable, inspect the APIService, endpoints and Metrics Server logs:
+
+```bash
+kubectl describe apiservice v1beta1.metrics.k8s.io
+kubectl get endpoints metrics-server -n kube-system -o wide
+kubectl logs deployment/metrics-server -n kube-system --tail=100
+```
+
+If the APIService reports a connection timeout, reinstalling Metrics Server or disabling TLS verification will not fix the underlying network problem. Verify that the Kubernetes control plane can reach the Metrics Server Pod IP on TCP port `10250`, and check the cluster CNI, routing and firewall rules.
+
+For a direct connectivity test, get the Metrics Server Pod IP and test from a control-plane node:
+
+```bash
+METRICS_POD_IP=$(kubectl get pods -n kube-system \
+  -l k8s-app=metrics-server \
+  -o jsonpath='{.items[0].status.podIP}')
+
+echo "$METRICS_POD_IP"
+
+curl -vk --connect-timeout 5 \
+  "https://${METRICS_POD_IP}:10250/livez"
+```
+
+A timeout or `No route to host` indicates a connectivity issue that must be resolved separately. Do not flush iptables or disable the firewall as a general troubleshooting step.
 
 ---
 
